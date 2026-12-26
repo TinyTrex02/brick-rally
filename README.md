@@ -2,6 +2,10 @@
 
 Table tennis you play with your real arm, in front of a webcam. Your toy-brick player runs to the ball. You swing to hit it, and your timing decides where it goes.
 
+**Play it here: [https://tinytrex02.github.io/brick-rally/](https://tinytrex02.github.io/brick-rally/)**
+
+Runs in a desktop browser. Use a webcam, or a mouse if you don't have one.
+
 ![A smash sends toy bricks flying across the table in a full stadium](docs/screenshot.jpg)
 
 | | |
