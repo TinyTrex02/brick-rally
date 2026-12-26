@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Camera video stays on this machine: the page may only contact itself and the model file's host. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ws://localhost:5173 blob: data: https://storage.googleapis.com/mediapipe-models/" />
+  <title>Brick Rally</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body class="in-menu">
+  <canvas id="view"></canvas>
+  <div id="flash"></div>
+
+  <div id="hud" hidden>
+    <div id="score">
+      <div class="side you"><span id="n-you">You</span><b id="s-you">0</b><i id="serve-you" title="Serving"></i></div>
+      <div class="side cpu"><i id="serve-cpu" title="Serving"></i><b id="s-cpu">0</b><span id="n-cpu">Pip</span></div>
+    </div>
+    <div id="streak"></div>
+    <button id="pause" class="brick small">Pause</button>
+    <div id="meter" aria-hidden="true"><div id="m-fill"></div><div id="m-line"></div><span>Swing</span></div>
+  </div>
+  <div id="note" role="status"></div>
+  <div id="hint"></div>
+
+  <main id="menu">
+    <h1>Brick Rally</h1>
+    <p id="lead">Table tennis with your real arm. Your player runs to the ball. You swing.</p>
+    <h2>Opponent</h2>
+    <div id="levels" class="cards"></div>
+    <h2>Game</h2>
+    <div id="modes" class="cards"></div>
+    <div class="row">
+      <button id="play" class="brick go">Play with camera</button>
+      <button id="mouse" class="brick">Play with mouse</button>
+    </div>
+    <div class="row quiet">
+      <button id="hand"></button><button id="sound"></button><button id="warm">Redo warm-up</button>
+    </div>
+    <p id="error" role="alert"></p>
+  </main>
+
+  <section id="setup" class="sheet" hidden>
+    <h2 id="g-title"></h2><p id="g-text"></p><div id="pips"></div>
+    <button id="g-cancel" class="brick small">Cancel</button>
+  </section>
+
+  <section id="result" class="sheet" hidden>
+    <h2 id="r-title"></h2><p id="r-text"></p>
+    <div class="row"><button id="again" class="brick go"></button><button id="home" class="brick">Menu</button></div>
+    <button id="report" class="link">Save tracking report</button>
+  </section>
+
+  <div id="cam" hidden><video id="video" playsinline muted></video><canvas id="overlay" width="480" height="360"></canvas><span id="stats"></span></div>
+  <div id="cursor" hidden><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" /><circle id="dwell" cx="30" cy="30" r="25" pathLength="1" /></svg></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
