@@ -100,24 +100,26 @@ export function solveShot(p, target, time, w = [0, 0, 0], margin = 0.04) {
   return best;
 }
 
-/** Solve a serve: bounce on the server's side, clear the net, land near depth. dir = -1 serves away from the player. */
-export function solveServe(p, targetX, dir, pace = 0.5, w = [0, 0, 0]) {
+/** Solve a serve: bounce on the server's side, clear the net, land near depth. want: seconds until it lands on the far side. dir = -1 serves away from the player. */
+export function solveServe(p, targetX, dir, pace = 0.5, w = [0, 0, 0], want = null) {
   const depth = 0.75 + pace * 0.35;
   let best = null;
-  for (const z1 of [1.1, 0.95, 0.8, 0.65]) {
-    for (const time of [0.05, 0.065, 0.08, 0.1, 0.12, 0.16, 0.2, 0.25, 0.3]) {
+  for (const z1 of [1.25, 1.1, 0.95, 0.8, 0.65]) {
+    for (const time of [0.04, 0.05, 0.065, 0.08, 0.1, 0.12, 0.16, 0.2, 0.25, 0.3]) {
       const x1 = p[0] + (targetX - p[0]) * 0.35;
       const s = aim(p, x1, -dir * z1, time, w);
       if (s.error > 0.06) continue;
       const b = makeBall(p, s.v, w);
       const hits = [];
+      let took = 0;
       for (let i = 0; i < 480 && hits.length < 2; i++) {
         const e = step(b);
         if (e === 'net' || e === 'floor') break;
-        if (e === 'table') hits.push([...b.p]);
+        if (e === 'table') { hits.push([...b.p]); took = i * STEP; }
       }
       if (hits.length < 2 || hits[0][2] * dir > 0 || hits[1][2] * dir < 0) continue;
-      const cost = Math.abs(Math.abs(hits[1][2]) - depth) + 0.3 * Math.abs(hits[1][0] - targetX);
+      if (want && (Math.abs(hits[1][2]) > 1.33 || Math.abs(hits[1][0]) > TABLE.halfW - 0.04)) continue;
+      const cost = (want ? 3 * Math.abs(took - want) : 0) + Math.abs(Math.abs(hits[1][2]) - depth) + 0.3 * Math.abs(hits[1][0] - targetX);
       if (!best || cost < best.cost) best = { v: s.v, cost, landing: hits[1] };
     }
   }

@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 // Local-only: "Save tracking report" writes arm positions (numbers, no video) to reports/last.json.
 // Also covers the tracking thread, which does not inherit the rule in index.html.
-const headers = { 'Content-Security-Policy': "connect-src 'self' ws://localhost:5173 blob: data: https://storage.googleapis.com/mediapipe-models/" };
+const headers = { 'Content-Security-Policy': "connect-src 'self' ws://localhost:5173 blob: data: https://storage.googleapis.com/mediapipe-models/ https://0.peerjs.com wss://0.peerjs.com" };
 export default {
   base: './', // so the build also works from a subfolder
   worker: { format: 'es' },

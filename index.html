@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- Camera video stays on this machine: the page may only contact itself and the model file's host. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ws://localhost:5173 blob: data: https://storage.googleapis.com/mediapipe-models/" />
+  <!-- Camera video stays on this machine: the page may only contact itself, the model file's host and, for games with a friend, the PeerJS matchmaker. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ws://localhost:5173 blob: data: https://storage.googleapis.com/mediapipe-models/ https://0.peerjs.com wss://0.peerjs.com" />
   <title>Brick Rally</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body class="in-menu">
   <canvas id="view"></canvas>
-  <div id="flash"></div>
 
   <div id="hud" hidden>
     <div id="score">
@@ -20,6 +19,7 @@
     </div>
     <div id="streak"></div>
     <button id="pause" class="brick small">Pause</button>
+    <div id="ping"></div>
     <div id="meter" aria-hidden="true"><div id="m-fill"></div><div id="m-line"></div><span>Swing</span></div>
   </div>
   <div id="note" role="status"></div>
@@ -36,6 +36,10 @@
       <button id="play" class="brick go">Play with camera</button>
       <button id="mouse" class="brick">Play with mouse</button>
     </div>
+    <div class="row more">
+      <button id="friend" class="brick alt">Play with a friend</button>
+      <button id="train" class="brick alt">Train my shots</button>
+    </div>
     <div class="row quiet">
       <button id="hand"></button><button id="sound"></button><button id="warm">Redo warm-up</button>
     </div>
@@ -44,7 +48,29 @@
 
   <section id="setup" class="sheet" hidden>
     <h2 id="g-title"></h2><p id="g-text"></p><div id="pips"></div>
-    <button id="g-cancel" class="brick small">Cancel</button>
+    <div class="row"><button id="g-done" class="brick go" hidden>Done</button><button id="g-undo" class="brick small" hidden>Undo last swing</button><button id="g-cancel" class="brick small">Cancel</button></div>
+  </section>
+
+  <section id="trainer" class="sheet wide" hidden>
+    <h2>Shot training</h2><p id="t-text"></p>
+    <div id="t-rally" class="cards three"></div>
+    <div id="t-serve" class="cards three"></div>
+    <div class="row"><button id="t-go" class="brick go">Train rally shots</button><button id="t-serves" class="brick">Train serves</button><button id="t-home" class="brick">Menu</button></div>
+    <div class="row quiet"><button id="t-save">Save to a file</button><button id="t-load">Load from a file</button><button id="t-erase">Erase training</button></div>
+    <input id="t-file" type="file" accept="application/json,.json" hidden />
+  </section>
+
+  <section id="lobby" class="sheet" hidden>
+    <h2 id="f-title"></h2><p id="f-text"></p>
+    <div id="f-form">
+      <label>Your name <input id="f-name" maxlength="14" autocomplete="off" /></label>
+      <div class="row"><button id="f-create" class="brick go">Create a game</button></div>
+      <p>or join with a code</p>
+      <div class="row tight"><input id="f-code" maxlength="12" placeholder="Code" autocomplete="off" aria-label="Game code" /><button id="f-join" class="brick">Join</button></div>
+    </div>
+    <div id="f-share"><output id="f-show"></output><div class="row"><button id="f-copy" class="brick go">Copy link</button></div></div>
+    <div id="f-ready" class="row"><button id="f-camera" class="brick go">Play with camera</button><button id="f-mouse" class="brick">Play with mouse</button></div>
+    <button id="f-cancel" class="link">Back to menu</button>
   </section>
 
   <section id="result" class="sheet" hidden>

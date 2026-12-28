@@ -2,7 +2,9 @@
   "name": "brick-rally",
   "private": true,
   "version": "0.1.0",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-wasm.mjs",
@@ -13,6 +15,7 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",
+    "peerjs": "^1.5.5",
     "three": "^0.188.0"
   },
   "devDependencies": {

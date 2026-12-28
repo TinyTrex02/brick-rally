@@ -10,6 +10,7 @@ export const CAST = {
   easy: { shirt: 0x2fb457, legs: 0x2456b8, hair: 'cap', hairColor: 0xf23b2f, number: '1' },
   medium: { shirt: 0xe8354a, legs: 0xf4f4f4, hair: 'pony', hairColor: 0x7a3b18, number: '7' },
   hard: { shirt: 0x7a3fe0, legs: 0x23242b, hair: 'mohawk', hairColor: 0x19d3e6, number: '23' },
+  friend: { shirt: 0xff8a1f, legs: 0x23242b, hair: 'tousled', hairColor: 0x1d1512, number: '11' },
   pro: { shirt: 0x202228, legs: 0x8d1420, hair: 'helmet', hairColor: 0xd8a520, number: '99' },
 };
 
