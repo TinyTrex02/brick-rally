@@ -6,6 +6,7 @@ import { Figure, CAST, makePaddle, plastic } from './figure.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, rand = (a, b) => a + Math.random() * (b - a);
 const BRICKS = [0xf23b2f, 0xffcb2e, 0x2f7df6, 0x2fb457, 0xff8a1f, 0xf4f4f4];
 const TINT = { drive: 0xffffff, topspin: 0xffa21f, backspin: 0x4fc3ff, smash: 0xff3b2f, serve: 0xffffff };
+const LONG = 14;
 const m4 = new THREE.Matrix4(), col = new THREE.Color(), quat = new THREE.Quaternion(), eul = new THREE.Euler();
 
 function canvasTexture(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
@@ -29,11 +30,15 @@ export class Scene {
     this.me = new Figure(s, { shirt: 0x2f7df6, legs: 0x23242b, hair: 'tousled', hairColor: 0x4a2a14, number: '10' }, -1); this.me.root.scale.setScalar(0.9); this.myPaddle = makePaddle(); s.add(this.myPaddle);
     this.cpuX = 0.42; this.magnet = 0; this.cheer = 0; this.shake = 0; this.meStride = 0;
 
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(R * 1.35, 24, 16), plastic(0xffffff, { emissive: 0xff8a1f, emissiveIntensity: 0.35 })); this.ball.castShadow = true;
-    this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(R * 1.2, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5 }), 18); this.trail.frustumCulled = false; this.path = []; this.tint = 0xffffff;
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(R * 1.6, 28, 20), plastic(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.55 })); this.ball.castShadow = true;
+    // A dark rim keeps the ball easy to see in front of the crowd.
+    this.ball.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.95, 24, 16), new THREE.MeshBasicMaterial({ color: 0x1b2536, side: THREE.BackSide })));
+    // One smooth streak behind the ball. No loose pieces that could be mistaken for a second ball.
+    const streak = new THREE.BufferGeometry(), idx = []; for (let i = 0; i < LONG - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    streak.setIndex(idx); streak.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LONG * 6), 3)); streak.setAttribute('color', new THREE.BufferAttribute(new Float32Array(LONG * 8), 4));
+    this.trail = new THREE.Mesh(streak, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); this.trail.frustumCulled = false; this.path = []; this.tint = 0xffffff;
     const ring = (a, b, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 56), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthTest: false })); m.renderOrder = 5; m.visible = false; s.add(m); return m; };
     this.goal = ring(0.105, 0.125, 0.95); this.closing = ring(0.112, 0.128, 0.9);
-    this.pop = ring(0.05, 0.07, 1); this.popLife = 0;
     this.bits = Array.from({ length: 220 }, () => ({ life: 0, p: V(0, -5, 0), v: V(0, 0, 0), r: V(0, 0, 0), w: V(0, 0, 0), s: 0 }));
     this.bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.6, 0.6), plastic(0xffffff), 220); this.bitMesh.frustumCulled = false; this.bitMesh.castShadow = true;
     this.bits.forEach((_, i) => this.bitMesh.setColorAt(i, col.set(0xffffff)));
@@ -127,24 +132,34 @@ export class Scene {
     });
     this.bitMesh.instanceMatrix.needsUpdate = true;
   }
-  impact(p, kind, power) {
-    this.tint = TINT[kind] ?? 0xffffff; this.pop.position.set(...p); this.popLife = 1; this.pop.material.color.set(this.tint);
-    if (kind === 'smash') { this.shake = 1; this.burst(p, 26, 2.4, [0xff3b2f, 0xffcb2e, 0xffffff], 0.04); } else if (power > 0.3) this.burst(p, 6, 1.4, [this.tint, 0xffffff], 0.025);
-  }
+  /** The ball stays in plain view: a hit only colours its streak, and a smash nudges the camera closer. */
+  impact(kind) { this.tint = TINT[kind] ?? 0xffffff; if (kind === 'smash') this.shake = 1; }
 
   /** view: {menu, body, hand, time, dt, swingAnim, fire} */
   render(game, view) {
-    const { time, dt, body, hand } = view, bp = game.ball.p, me = game.me;
+    const { time, dt, body, hand } = view, nd = game.nudge, me = game.me, rival = 'body' in game.cpu ? game.cpu : null;
+    const bp = nd ? game.ball.p.map((v, i) => v + nd[i]) : game.ball.p;
     this.cheer = Math.max(0, this.cheer - dt * 0.45);
     // --- opponent
     const [px, py, pz] = game.cpu.pos, sw = Math.sin(game.cpu.swing * Math.PI), over = game.phase === 'over' || game.phase === 'finished';
-    const cx = this.cpuX; this.cpuX += (px + 0.42 - this.cpuX) * Math.min(1, dt * 11);
-    const joy = over && this.lastWinner === 'cpu', party = over && this.lastWinner === 'you';
-    const jump = (on) => (on ? Math.abs(Math.sin(time * 8)) * 0.22 : 0);
-    const cHand = joy ? [cx - 0.36, 1.75 + jump(true), -2.0] : [px, py - 0.12 + sw * 0.1, pz - 0.04 + sw * 0.2];
-    this.cpu.update({ x: cx, z: -2.12, lean: clamp((cx - px - 0.42) * 0.5, -0.2, 0.2), hop: jump(joy), stride: clamp(Math.abs(px + 0.42 - cx) * 4, 0, 0.6), lookAt: view.menu ? [this.camera.position.x, 1.5, this.camera.position.z] : bp },
-      [cHand, joy ? [cx + 0.36, 1.75 + jump(true), -2.0] : [cx + 0.34, 0.92, -1.86]], time, dt);
-    this.hold(this.cpuPaddle, V(...cHand), 0.25 + sw * 0.4, 0.35 - sw * 0.5, 0);
+    this.cpuX += ((rival ? rival.x : px + 0.42) - this.cpuX) * Math.min(1, dt * (rival ? 30 : 11));
+    const cx = this.cpuX, joy = over && this.lastWinner === 'cpu', party = over && this.lastWinner === 'you', jump = (on) => (on ? Math.abs(Math.sin(time * 8)) * 0.22 : 0);
+    const cs = rival ? rival.side : -1, ci = cs === -1 ? 0 : 1; // which hand holds the paddle, on screen
+    const cHands = [-1, 1].map((s) => {
+      if (joy) return [cx + s * 0.36, 1.75 + jump(true), -2.0];
+      const arm = rival?.body?.[s === -1 ? 'Right' : 'Left']; // they face us, so their right is on our left
+      if (arm) return [cx + s * 0.28 - arm.hand[0], Math.max(0.5, 1.07 + arm.hand[1]), -2.05 + clamp(-arm.hand[2], -0.1, 0.55)];
+      if (s !== cs) return [cx - cs * 0.34, 0.92, -1.86];
+      return rival ? [cx + s * 0.46 - s * sw * 0.5, 0.95 + sw * 0.25, -1.8 + sw * 0.25] : [px, py - 0.12 + sw * 0.1, pz - 0.04 + sw * 0.2];
+    });
+    if (rival && !joy) { // bring their paddle to the ball around contact
+      if (rival.plan) this.rivalAt = rival.plan.p;
+      const k = Math.max(rival.swing, rival.plan ? clamp(1 - (rival.plan.at - game.now) / 0.14, 0, 1) : 0);
+      if (this.rivalAt) cHands[ci] = cHands[ci].map((v, n) => v + (this.rivalAt[n] + [0, -0.12, -0.05][n] - v) * Math.min(1, k * 1.3));
+    }
+    this.cpu.update({ x: cx, z: -2.12, lean: rival ? -(rival.body?.tilt ?? 0) * 0.6 : clamp((cx - px - 0.42) * 0.5, -0.2, 0.2), hop: jump(joy), stride: clamp(Math.abs((rival ? rival.goal : px + 0.42) - cx) * 4, 0, 0.6), lookAt: view.menu ? [this.camera.position.x, 1.5, this.camera.position.z] : bp }, cHands, time, dt);
+    const ctip = this.cpu.arms[ci];
+    this.hold(this.cpuPaddle, V(...cHands[ci]), 0.25 + sw * 0.4, rival ? clamp(-ctip.dir.x * 1.1, -1.5, 1.5) : 0.35 - sw * 0.5, 0);
 
     // --- you
     const mx = me.x, z = 2.05, side = me.side, shoulderY = 0.85;
@@ -168,18 +183,24 @@ export class Scene {
 
     // --- ball, trail, timing ring
     this.ball.position.set(...bp); this.ball.visible = !view.menu;
-    this.path.unshift([...bp]); this.path.length = Math.min(this.path.length, 19);
-    this.trail.visible = game.phase === 'rally' && !view.menu; this.trail.material.color.set(view.fire ? 0xff7a1a : this.tint);
-    for (let n = 0; n < 18; n++) { const p = this.path[Math.min(n + 1, this.path.length - 1)], k = (1 - n / 18) * (view.fire ? 1.5 : 1); m4.makeScale(k, k, k).setPosition(...p); this.trail.setMatrixAt(n, m4); }
-    this.trail.instanceMatrix.needsUpdate = true;
-    if (view.fire && this.trail.visible && Math.random() < dt * 40) this.burst(bp, 1, 0.5, [0xff3b2f, 0xffcb2e, 0xff8a1f], 0.022, 0.4);
+    this.path.unshift([...bp]); this.path.length = Math.min(this.path.length, LONG);
+    this.trail.visible = ['rally', 'wait'].includes(game.phase) && !view.menu && this.path.length > 2;
+    if (this.trail.visible) {
+      const P = this.trail.geometry.attributes.position, C = this.trail.geometry.attributes.color, tint = col.set(view.fire ? 0xff7a1a : this.tint), eye = this.camera.position;
+      for (let n = 0; n < LONG; n++) {
+        const a = V(...this.path[Math.min(n, this.path.length - 1)]), b = V(...this.path[Math.min(n + 1, this.path.length - 1)]), k = 1 - n / (LONG - 1);
+        const side = a.clone().sub(b); if (side.lengthSq() < 1e-8) side.set(0, 0, 1); side.cross(eye.clone().sub(a)).normalize().multiplyScalar(R * 1.1 * k);
+        P.setXYZ(n * 2, a.x + side.x, a.y + side.y, a.z + side.z); P.setXYZ(n * 2 + 1, a.x - side.x, a.y - side.y, a.z - side.z);
+        for (const q of [0, 1]) C.setXYZW(n * 2 + q, tint.r, tint.g, tint.b, 0.55 * k);
+      }
+      P.needsUpdate = C.needsUpdate = true;
+    }
     const st = game.phase === 'rally' && game.strike; this.goal.visible = this.closing.visible = !!st;
     if (st) {
       const left = st.at - game.now, u = clamp(left / Math.max(0.2, st.at - st.from), 0, 1), hot = left < 0.14;
       this.goal.position.set(...st.p); this.closing.position.set(...st.p); this.goal.lookAt(this.camera.position); this.closing.lookAt(this.camera.position);
       this.closing.scale.setScalar(1 + u * 2.6); const c = hot ? 0x5dff7f : 0xffffff; this.goal.material.color.set(c); this.closing.material.color.set(hot ? c : 0xffcb2e); this.goal.scale.setScalar(hot ? 1.18 : 1);
     }
-    this.popLife = Math.max(0, this.popLife - dt * 4); this.pop.visible = this.popLife > 0; this.pop.scale.setScalar(1 + (1 - this.popLife) * 4); this.pop.material.opacity = this.popLife; this.pop.lookAt(this.camera.position);
     this.moveBits(dt); this.moveFans(time);
     this.cloudMesh.position.x = Math.sin(time * 0.03) * 1.5;
 
@@ -188,9 +209,9 @@ export class Scene {
     const [pos, look] = view.menu ? (narrow ? [V(0.3, 1.5, 0.9), V(0.42, 0.45, -2.1)] : [V(-0.25, 1.42, 0.55), V(-0.42, 0.98, -2.1)])
       : party && game.phase !== 'finished' ? [V(mx * 0.6 + 0.4, 2.0, 4.6), V(mx * 0.7, 1.0, 0)] : [V(mx * 0.3 + side * 0.1, 2.55, 4.2), V(mx * 0.12, 0.8, -0.8)];
     const k = 1 - Math.exp(-dt * (view.menu ? 3 : 4.5)); this.camPos.lerp(pos, k); this.camLook.lerp(look, k);
-    this.shake = Math.max(0, this.shake - dt * 3); const q = this.shake * this.shake * 0.045;
-    this.camera.position.copy(this.camPos).add(V(rand(-q, q), rand(-q, q), 0)); this.camera.lookAt(this.camLook);
-    this.camera.fov = this.baseFov - this.shake * 3; this.camera.updateProjectionMatrix();
+    this.shake = Math.max(0, this.shake - dt * 3);
+    this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+    this.camera.fov = this.baseFov - this.shake * 2.5; this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
   }
   hold(paddle, at, rx, rz) { paddle.position.copy(at); paddle.rotation.set(rx, 0, rz); paddle.scale.setScalar(1.25); }
